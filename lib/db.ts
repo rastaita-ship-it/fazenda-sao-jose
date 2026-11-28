@@ -1,6 +1,7 @@
 import Database from "better-sqlite3";
 import path from "path";
 import fs from "fs";
+import { initAgroTecDB } from "./db-agrotec-init";
 
 /**
  * lib/db.ts
@@ -35,6 +36,7 @@ function createConnection(): Database.Database {
   db.pragma("foreign_keys = ON");
   db.pragma("busy_timeout = 10000"); // wait up to 10s if db is locked by another connection
   runMigrations(db);
+  initAgroTecDB(db); // ✅ Inicializar AgroTec Universal
   return db;
 }
 

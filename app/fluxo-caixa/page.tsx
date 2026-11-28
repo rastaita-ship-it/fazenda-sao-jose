@@ -27,6 +27,12 @@ function FluxoCaixaConteudo() {
   const [excluindoId, setExcluindoId] = useState<number | null>(null);
   const [editandoId, setEditandoId] = useState<number | null>(null);
   const [salvandoEdicao, setSalvandoEdicao] = useState(false);
+  const [dataInicio, setDataInicio] = useState(() => {
+    const hoje = new Date();
+    const umAnoAtras = new Date(hoje.getFullYear() - 1, hoje.getMonth(), hoje.getDate());
+    return umAnoAtras.toISOString().split("T")[0];
+  });
+  const [dataFim, setDataFim] = useState(() => new Date().toISOString().split("T")[0]);
 
   const [editSetorId, setEditSetorId] = useState<number | "">("");
   const [talhoesDoSetor, setTalhoesDoSetor] = useState<Talhao[]>([]);
@@ -55,7 +61,11 @@ function FluxoCaixaConteudo() {
 
   function carregar() {
     setCarregando(true);
-    const url = setorIdFiltro ? `/api/transactions?setor_id=${setorIdFiltro}` : "/api/transactions";
+    const params = new URLSearchParams();
+    if (setorIdFiltro) params.append("setor_id", setorIdFiltro);
+    if (dataInicio) params.append("from", dataInicio);
+    if (dataFim) params.append("to", dataFim);
+    const url = `/api/transactions?${params.toString()}`;
     fetch(url)
       .then((r) => r.json())
       .then(setTransacoes)
@@ -67,14 +77,8 @@ function FluxoCaixaConteudo() {
   }, []);
 
   useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- precisa recarregar ao trocar o filtro de setor pela URL
-    setCarregando(true);
-    const url = setorIdFiltro ? `/api/transactions?setor_id=${setorIdFiltro}` : "/api/transactions";
-    fetch(url)
-      .then((r) => r.json())
-      .then(setTransacoes)
-      .finally(() => setCarregando(false));
-  }, [setorIdFiltro]);
+    carregar();
+  }, [setorIdFiltro, dataInicio, dataFim]);
 
   useEffect(() => {
     if (!editSetorId) {
@@ -185,6 +189,26 @@ function FluxoCaixaConteudo() {
         subtitulo={setorFiltro ? setorFiltro.nome : "Ultimos lancamentos"}
       />
       <div className="space-y-2 p-4">
+        <div className="card flex gap-2">
+          <div className="flex-1">
+            <label className="block text-xs font-semibold text-neutral-500 mb-1">De:</label>
+            <input
+              type="date"
+              value={dataInicio}
+              onChange={(e) => setDataInicio(e.target.value)}
+              className="w-full rounded-lg border border-neutral-300 bg-white px-3 py-2 text-sm dark:border-neutral-700 dark:bg-neutral-900"
+            />
+          </div>
+          <div className="flex-1">
+            <label className="block text-xs font-semibold text-neutral-500 mb-1">Até:</label>
+            <input
+              type="date"
+              value={dataFim}
+              onChange={(e) => setDataFim(e.target.value)}
+              className="w-full rounded-lg border border-neutral-300 bg-white px-3 py-2 text-sm dark:border-neutral-700 dark:bg-neutral-900"
+            />
+          </div>
+        </div>
         {setorFiltro && (
           <div className="card" style={{ borderColor: setorFiltro.cor }}>
             <div className="mb-2 flex items-center justify-between">

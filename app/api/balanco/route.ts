@@ -26,8 +26,21 @@ export async function GET(req: NextRequest) {
   const from = searchParams.get("from") ?? defaultFrom;
   const to = searchParams.get("to") ?? defaultTo;
   const dias = diasNoPeriodo(from, to);
+  const anoAtual = parseInt(from.split("-")[0]);
 
   const excluirSetor = "AND setor_id != (SELECT id FROM setores WHERE nome = ?)";
+
+  // Calcular saldo do ano anterior
+  let saldoAnoAnterior = 0;
+  if (from.endsWith("-01-01") && to.endsWith("-12-31")) {
+    const anoAnterior = anoAtual - 1;
+    const fromAnt = `${anoAnterior}-01-01`;
+    const toAnt = `${anoAnterior}-12-31`;
+
+    const receitasAnt = db.prepare(`SELECT COALESCE(SUM(valor), 0) AS total FROM transacoes WHERE tipo = 'receita' AND status = 'pago' AND data BETWEEN ? AND ? ${excluirSetor}`).get(fromAnt, toAnt, SETOR_INVESTIMENTOS_NOME) as { total: number };
+    const custoAnt = db.prepare(`SELECT COALESCE(SUM(valor), 0) AS total FROM transacoes WHERE tipo = 'despesa' AND status = 'pago' AND data BETWEEN ? AND ? ${excluirSetor}`).get(fromAnt, toAnt, SETOR_INVESTIMENTOS_NOME) as { total: number };
+    saldoAnoAnterior = receitasAnt.total - custoAnt.total;
+  }
 
   const receitas = db
     .prepare(
@@ -62,9 +75,9 @@ export async function GET(req: NextRequest) {
 
   const patrimonioAtivo = db
     .prepare(
-      "SELECT valor_aquisicao, vida_util_meses FROM patrimonio WHERE status != 'vendido' AND valor_aquisicao IS NOT NULL AND vida_util_meses IS NOT NULL AND vida_util_meses > 0"
+      "SELECT valor_aquisicao, vida_util_meses FROM patrimonio WHERE status != 'vendido' AND valor_aquisicao IS NOT NULL AND vida_util_meses IS NOT NULL AND vida_util_meses > 0 AND data_aquisicao <= ?"
     )
-    .all() as { valor_aquisicao: number; vida_util_meses: number }[];
+    .all(to) as { valor_aquisicao: number; vida_util_meses: number }[];
   const depreciacaoMensalTotal = patrimonioAtivo.reduce(
     (soma, p) => soma + p.valor_aquisicao / p.vida_util_meses,
     0
@@ -75,9 +88,11 @@ export async function GET(req: NextRequest) {
   const custoVariavelTotal = custoVariavelLancado.total;
   const custoTotal = custoFixoTotal + custoVariavelTotal + naoClassificado.total;
   const lucro = receitas.total - custoTotal;
+  const resultadoFinal = Number((saldoAnoAnterior + lucro).toFixed(2));
 
   return NextResponse.json({
     periodo: { from, to, dias },
+    saldoAnoAnterior: Number(saldoAnoAnterior.toFixed(2)),
     receitas: receitas.total,
     custoFixoLancado: custoFixoLancado.total,
     maoDeObraFixa: Number(maoDeObraFixa.toFixed(2)),
@@ -87,5 +102,6 @@ export async function GET(req: NextRequest) {
     naoClassificado: naoClassificado.total,
     custoTotal: Number(custoTotal.toFixed(2)),
     lucro: Number(lucro.toFixed(2)),
+    resultadoFinal: resultadoFinal,
   });
 }

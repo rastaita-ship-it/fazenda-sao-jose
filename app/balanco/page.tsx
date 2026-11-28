@@ -6,6 +6,7 @@ import { jsPDF } from "jspdf";
 
 interface Balanco {
   periodo: { from: string; to: string; dias: number };
+  saldoAnoAnterior: number;
   receitas: number;
   custoFixoLancado: number;
   maoDeObraFixa: number;
@@ -15,6 +16,7 @@ interface Balanco {
   naoClassificado: number;
   custoTotal: number;
   lucro: number;
+  resultadoFinal: number;
 }
 
 function formatarMoeda(valor: number) {
@@ -48,9 +50,20 @@ export default function BalancoPage() {
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- precisa mostrar loading a cada troca de mes/ano/visao
     setCarregando(true);
-    fetch(`/api/balanco?from=${from}&to=${to}`)
-      .then((r) => r.json())
-      .then(setBalanco)
+    const url = `/api/balanco?from=${from}&to=${to}`;
+    console.log("🔍 Requisição para:", url);
+    fetch(url, { credentials: 'include' })
+      .then((r) => {
+        console.log("📊 Resposta status:", r.status);
+        return r.json();
+      })
+      .then((data) => {
+        console.log("📈 Dados recebidos:", data);
+        setBalanco(data);
+      })
+      .catch((err) => {
+        console.error("❌ Erro na requisição:", err);
+      })
       .finally(() => setCarregando(false));
   }, [from, to]);
 
@@ -59,7 +72,7 @@ export default function BalancoPage() {
     let cancelado = false;
     Promise.all(
       [ano - 2, ano - 1, ano].map((anoComparado) =>
-        fetch(`/api/balanco?from=${anoComparado}-01-01&to=${anoComparado}-12-31`)
+        fetch(`/api/balanco?from=${anoComparado}-01-01&to=${anoComparado}-12-31`, { credentials: 'include' })
           .then((r) => r.json())
           .then((b: Balanco) => ({
             ano: anoComparado,
@@ -242,6 +255,37 @@ export default function BalancoPage() {
                 {lucroPositivo ? "Lucro no periodo" : "Prejuizo no periodo"}
               </p>
             </div>
+
+            {visao === "anual" && (
+              <div className="card space-y-2 text-sm">
+                <div className="flex justify-between">
+                  <span className="text-neutral-600 dark:text-neutral-400">Saldo ano anterior:</span>
+                  <span className="font-semibold">{formatarMoeda(balanco.saldoAnoAnterior)}</span>
+                </div>
+                <div className="border-t border-neutral-200 pt-2 dark:border-neutral-800">
+                  <div className="flex justify-between">
+                    <span className="text-neutral-600 dark:text-neutral-400">+ Resultado período:</span>
+                    <span className={`font-semibold ${balanco.lucro >= 0 ? "text-brand-600 dark:text-brand-400" : "text-danger"}`}>
+                      {formatarMoeda(balanco.lucro)}
+                    </span>
+                  </div>
+                </div>
+                <div className="border-t border-neutral-200 pt-2 dark:border-neutral-800">
+                  <div className="flex justify-between">
+                    <span className="font-semibold">= Resultado final:</span>
+                    <span
+                      className={`text-lg font-bold ${
+                        balanco.resultadoFinal >= 0
+                          ? "text-brand-600 dark:text-brand-400"
+                          : "text-danger"
+                      }`}
+                    >
+                      {formatarMoeda(balanco.resultadoFinal)}
+                    </span>
+                  </div>
+                </div>
+              </div>
+            )}
 
             <div className="grid grid-cols-2 gap-3">
               <div className="card">
