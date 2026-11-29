@@ -39,6 +39,15 @@ export async function GET(req: NextRequest) {
  */
 export async function POST(req: NextRequest) {
   try {
+    // SECURITY: Autenticação obrigatória
+    const adminToken = req.headers.get("x-admin-token");
+    if (adminToken !== process.env.ADMIN_TOKEN) {
+      return NextResponse.json(
+        { error: "Unauthorized: Admin token required" },
+        { status: 403 }
+      );
+    }
+
     const body = await req.json();
 
     const { nome, tipo_principal, email_responsavel, nome_responsavel } = body;

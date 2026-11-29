@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/db";
+import { ehAdminLogado } from "@/lib/auth-helpers";
 
 // SECURITY: Validar se fazenda existe e é acessível
 function validarAcesso(fazenda_id: string | number) {
@@ -16,6 +17,14 @@ function validarAcesso(fazenda_id: string | number) {
  */
 export async function GET(req: NextRequest) {
   try {
+    // SECURITY: Autenticação obrigatória
+    if (!ehAdminLogado(req)) {
+      return NextResponse.json(
+        { error: "Unauthorized" },
+        { status: 401 }
+      );
+    }
+
     const { searchParams } = new URL(req.url);
     const fazenda_id = searchParams.get("fazenda_id");
 
@@ -57,6 +66,14 @@ export async function GET(req: NextRequest) {
  */
 export async function POST(req: NextRequest) {
   try {
+    // SECURITY: Autenticação obrigatória
+    if (!ehAdminLogado(req)) {
+      return NextResponse.json(
+        { error: "Unauthorized" },
+        { status: 401 }
+      );
+    }
+
     const body = await req.json();
     const { fazenda_id, nome, tipo, descricao, cor } = body;
 
