@@ -1,6 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/db";
-import { ehAdminLogado } from "@/lib/auth-helpers";
 
 /**
  * GET /api/agrotec/fazendas/[id]
@@ -11,13 +10,19 @@ export async function GET(
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
-    if (!ehAdminLogado(req)) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    // SECURITY: Autenticação obrigatória (admin token)
+    const adminToken = req.headers.get("x-admin-token");
+    if (adminToken !== process.env.ADMIN_TOKEN) {
+      return NextResponse.json(
+        { error: "Unauthorized: Admin token required" },
+        { status: 403 }
+      );
     }
 
     const { id } = await params;
     const fazendaId = parseInt(id);
 
+    // SECURITY: Validar ID é número
     if (isNaN(fazendaId)) {
       return NextResponse.json({ error: "ID inválido" }, { status: 400 });
     }
@@ -59,12 +64,22 @@ export async function PUT(
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
-    if (!ehAdminLogado(req)) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    // SECURITY: Autenticação obrigatória
+    const adminToken = req.headers.get("x-admin-token");
+    if (adminToken !== process.env.ADMIN_TOKEN) {
+      return NextResponse.json(
+        { error: "Unauthorized: Admin token required" },
+        { status: 403 }
+      );
     }
 
     const { id } = await params;
     const fazendaId = parseInt(id);
+
+    if (isNaN(fazendaId)) {
+      return NextResponse.json({ error: "ID inválido" }, { status: 400 });
+    }
+
     const body = await req.json();
     const { nome, tipo_principal, email_responsavel, nome_responsavel } = body;
 
@@ -73,6 +88,14 @@ export async function PUT(
         { error: "Nenhum campo para atualizar" },
         { status: 400 }
       );
+    }
+
+    // SECURITY: Validar entrada
+    if (tipo_principal && !["agricultura", "pecuaria", "piscicultura", "apicultura", "silvicultura", "misto", "outro"].includes(tipo_principal)) {
+      return NextResponse.json({ error: "tipo_principal inválido" }, { status: 400 });
+    }
+    if (email_responsavel && !email_responsavel.includes("@")) {
+      return NextResponse.json({ error: "email_responsavel inválido" }, { status: 400 });
     }
 
     const update = db.prepare(`
@@ -105,12 +128,21 @@ export async function DELETE(
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
-    if (!ehAdminLogado(req)) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    // SECURITY: Autenticação obrigatória
+    const adminToken = req.headers.get("x-admin-token");
+    if (adminToken !== process.env.ADMIN_TOKEN) {
+      return NextResponse.json(
+        { error: "Unauthorized: Admin token required" },
+        { status: 403 }
+      );
     }
 
     const { id } = await params;
     const fazendaId = parseInt(id);
+
+    if (isNaN(fazendaId)) {
+      return NextResponse.json({ error: "ID inválido" }, { status: 400 });
+    }
 
     const update = db.prepare(`
       UPDATE fazendas
