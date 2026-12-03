@@ -1,5 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/db";
+import { ehAdminLogado } from "@/lib/auth-helpers";
+import { timingSafeEqual } from "crypto";
 
 /**
  * GET /api/agrotec/fazendas/[id]
@@ -10,13 +12,27 @@ export async function GET(
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
-    // SECURITY: Autenticação obrigatória (admin token)
+    // SECURITY: Ambos session + admin token obrigatórios
+    if (!ehAdminLogado(req)) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
+
     const adminToken = req.headers.get("x-admin-token");
-    if (adminToken !== process.env.ADMIN_TOKEN) {
+    if (!adminToken || !process.env.ADMIN_TOKEN) {
       return NextResponse.json(
-        { error: "Unauthorized: Admin token required" },
+        { error: "Admin token required" },
         { status: 403 }
       );
+    }
+
+    try {
+      const tokenBuffer = Buffer.from(adminToken);
+      const expectedBuffer = Buffer.from(process.env.ADMIN_TOKEN);
+      if (!timingSafeEqual(tokenBuffer, expectedBuffer)) {
+        return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+      }
+    } catch {
+      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
     }
 
     const { id } = await params;
@@ -64,13 +80,27 @@ export async function PUT(
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
-    // SECURITY: Autenticação obrigatória
+    // SECURITY: Ambos session + admin token obrigatórios
+    if (!ehAdminLogado(req)) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
+
     const adminToken = req.headers.get("x-admin-token");
-    if (adminToken !== process.env.ADMIN_TOKEN) {
+    if (!adminToken || !process.env.ADMIN_TOKEN) {
       return NextResponse.json(
-        { error: "Unauthorized: Admin token required" },
+        { error: "Admin token required" },
         { status: 403 }
       );
+    }
+
+    try {
+      const tokenBuffer = Buffer.from(adminToken);
+      const expectedBuffer = Buffer.from(process.env.ADMIN_TOKEN);
+      if (!timingSafeEqual(tokenBuffer, expectedBuffer)) {
+        return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+      }
+    } catch {
+      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
     }
 
     const { id } = await params;
@@ -128,13 +158,27 @@ export async function DELETE(
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
-    // SECURITY: Autenticação obrigatória
+    // SECURITY: Ambos session + admin token obrigatórios
+    if (!ehAdminLogado(req)) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
+
     const adminToken = req.headers.get("x-admin-token");
-    if (adminToken !== process.env.ADMIN_TOKEN) {
+    if (!adminToken || !process.env.ADMIN_TOKEN) {
       return NextResponse.json(
-        { error: "Unauthorized: Admin token required" },
+        { error: "Admin token required" },
         { status: 403 }
       );
+    }
+
+    try {
+      const tokenBuffer = Buffer.from(adminToken);
+      const expectedBuffer = Buffer.from(process.env.ADMIN_TOKEN);
+      if (!timingSafeEqual(tokenBuffer, expectedBuffer)) {
+        return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+      }
+    } catch {
+      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
     }
 
     const { id } = await params;
